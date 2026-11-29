@@ -262,7 +262,7 @@ footer p{margin:0 0 12px}
   <!-- Shop -->
   <section id="shop">
    <div id="shopHero">
-     <div class="promo">🎉 First 20 customers get 5% off · <a class="wa-link">WhatsApp</a> us for your code</div>
+     <div class="promo">🎉 First 20 customers get 10% off · <a class="wa-link">WhatsApp</a> us for your code</div>
      <div class="hero">
        <h2>Farm food, the way God intended.</h2>
        <p>Clean products you can trace to the source, delivered to your door in Bengaluru every weekend.</p>
@@ -292,48 +292,60 @@ footer p{margin:0 0 12px}
   <span id="barText"></span><span>View cart ›</span>
 </div>
 
-    <div id="detailsBox" class="box hidden">
+   <div id="detailsBox" class="box hidden">
   <h3>Your details</h3>
   <div class="steps"><div class="on"></div><div class="on"></div><div></div></div>
-    <div class="steplbl"><span>Cart</span><span>Details</span><span>Pay</span></div>
+  <div class="steplbl"><span>Cart</span><span>Details</span><span>Pay</span></div>
 
+  <label>Name</label>
+  <input id="name" autocomplete="name" oninput="refreshDelivery()">
 
-      <label>Name</label>
-      <input id="name" autocomplete="name">
+  <label>Phone (10 digits)</label>
+  <input id="phone" type="tel" inputmode="numeric" autocomplete="tel">
 
-      <label>Phone (10 digits)</label>
-      <input id="phone" type="tel" inputmode="numeric" autocomplete="tel">
-	  
-	  <label>Email (required)</label>
-      <input id="email" type="email" autocomplete="email">
+  <label>Email (required)</label>
+  <input id="email" type="email" autocomplete="email">
 
-      <label>Full address (house no, street, landmark)</label>
-      <textarea id="address" rows="3"></textarea>
+  <!-- Shown only when the name contains CBF -->
+  <div id="churchBox" class="hidden">
+    <label>How will you receive your order?</label>
+    <label><input type="radio" name="dtype" value="home" checked onchange="refreshDelivery()"> Home delivery</label>
+    <label><input type="radio" name="dtype" value="church" onchange="refreshDelivery()"> At church (CBF)</label>
+  </div>
 
-      <div class="two">
-        <div><label>Area / locality</label><input id="area"></div>
-        <div><label>Pin code</label><input id="pin" inputmode="numeric" maxlength="6"></div>
-      </div>
+  <!-- Hidden when "At church" is selected -->
+  <div id="addrBox">
+    <label>Full address (house no, street, landmark)</label>
+    <textarea id="address" rows="3"></textarea>
 
-      <label>Delivery location pin</label>
-      <button type="button" class="btn btn-blue" style="margin-bottom:8px" onclick="getLocation()">📍 Use my current location</button>
-      <input id="mapLink" placeholder="Or paste a Google Maps link here">
-      <p id="locMsg" class="muted"></p>
-
-      <label>Discount code (optional)</label>
-      <input id="discount" placeholder="Enter code if you have one">
-
-      <label>Delivery day</label>
-      <select id="day">
-        <option value="">Choose a day</option>
-        <option>Saturday</option>
-        <option>Sunday</option>
-      </select>
-
-      <button id="orderBtn" class="btn" onclick="placeOrder()">Place order</button>
-      <p id="msg" class="err"></p>
-	  <button class="btn-outline" onclick="backToCart()">← Back to cart</button>
+    <div class="two">
+      <div><label>Area / locality</label><input id="area"></div>
+      <div><label>Pin code</label><input id="pin" inputmode="numeric" maxlength="6"></div>
     </div>
+
+    <label>Delivery location pin</label>
+    <button type="button" class="btn btn-blue" style="margin-bottom:8px" onclick="getLocation()">📍 Use my current location</button>
+    <input id="mapLink" placeholder="Or paste a Google Maps link here">
+    <p id="locMsg" class="muted"></p>
+  </div>
+
+  <label>Discount code (optional)</label>
+  <input id="discount" placeholder="Enter code if you have one">
+
+  <div id="dayBox">
+    <label>Delivery day</label>
+    <select id="day">
+      <option value="">Choose a day</option>
+      <option>Saturday</option>
+      <option>Sunday</option>
+    </select>
+  </div>
+  <p id="dayHint" class="muted"></p>
+
+  <button id="orderBtn" class="btn" onclick="placeOrder()">Place order</button>
+  <p id="msg" class="err"></p>
+  <button class="btn-outline" onclick="backToCart()">← Back to cart</button>
+</div>
   </section>
 
   <!-- About us -->
@@ -458,7 +470,7 @@ footer p{margin:0 0 12px}
         <li><span>🤝</span><div><b>Fair to the farm</b><small>No middlemen, so the farm gets its fair share</small></div></li>
         <li><span>🚚</span><div><b>Weekend delivery</b><small>Order online, pay by UPI · Bengaluru</small></div></li>
       </ul>
-      <div class="intro-offer">🎉 First 20 customers get <b>5% off</b><small><a class="wa-link">WhatsApp</a> us to get your code</small></div>
+      <div class="intro-offer">🎉 First 20 customers get <b>10% off</b><small><a class="wa-link">WhatsApp</a> us to get your code</small></div>
       <button class="btn" id="introGo" onclick="closeIntro()">Start shopping</button>
       <button class="intro-sec" onclick="closeIntro(); showPage('recipes')">See how to cook our birds →</button>
     </div>
@@ -665,7 +677,7 @@ function applyWhatsApp(phone) {
   document.querySelectorAll('.wa-link').forEach(a => {
     if (!d) { a.removeAttribute('href'); a.classList.add('off'); return; }
     const num = d.length === 10 ? '91' + d : d;       // 10-digit Indian numbers get +91
-    a.href = 'https://wa.me/' + num + '?text=' + encodeURIComponent("Hi! I'd like the 5% discount code for my first order.");
+    a.href = 'https://wa.me/' + num + '?text=' + encodeURIComponent("Hi! I'd like the 10% discount code for my first order.");
     a.target = '_blank';
     a.rel = 'noopener';
     a.classList.remove('off');
@@ -902,6 +914,7 @@ function goToDetails() {
   $('products').classList.add('hidden');
   $('detailsBox').classList.remove('hidden');
   updateCartBar();
+  refreshDelivery();
   window.scrollTo(0, 0);
 }
 
@@ -1000,7 +1013,7 @@ function nextDate(dayName) {
 
 function showConfirmation(r, day, items) {
   $('confOrderId').textContent = r.orderId;
-  $('confDate').textContent = nextDate(day);
+  $('confDate').textContent = day.startsWith('Estimated') ? day.replace('Estimated delivery: ', '') : nextDate(day);
   $('confItems').innerHTML = items.map(it => {
     const p = products.find(x => x.id === it.id);
     if (!p) return '';
@@ -1023,21 +1036,69 @@ function showPayment(r) {
   $('upiLink').href = upi;
   $('qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(upi);
 }
+// ===== Delivery rules =====
+function isCBF() {
+  return /\bCBF\b/i.test($('name').value);
+}
+
+function isChurch() {
+  const sel = document.querySelector('input[name=dtype]:checked');
+  return isCBF() && !!sel && sel.value === 'church';
+}
+
+function hasPoultryInCart() {
+  return Object.entries(cart).some(([id, q]) => {
+    const p = products.find(x => x.id === id);
+    return q > 0 && p && String(p.category || '').toLowerCase() === 'poultry';
+  });
+}
+
+function estimateText() {
+  const a = new Date(), b = new Date();
+  a.setDate(a.getDate() + 1);
+  b.setDate(b.getDate() + 2);
+  const f = d => d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  return `Estimated delivery: within 1-2 days (${f(a)} to ${f(b)})`;
+}
+
+function getDeliveryDay() {
+  if (isChurch()) return 'Sunday';
+  if (hasPoultryInCart()) return $('day').value;   // Saturday or Sunday
+  return estimateText();
+}
+
+// Shows or hides the CBF option, the address fields and the day choice
+function refreshDelivery() {
+  const cbf = isCBF();
+  $('churchBox').classList.toggle('hidden', !cbf);
+  if (!cbf) document.querySelector('input[name=dtype][value=home]').checked = true;
+
+  const church = isChurch();
+  const poultry = hasPoultryInCart();
+
+  $('addrBox').classList.toggle('hidden', church);
+  $('dayBox').classList.toggle('hidden', !poultry && !church);
+  $('day').disabled = church;
+  if (church) $('day').value = 'Sunday';
+
+  if (church) $('dayHint').textContent = 'Delivered at church on Sunday.';
+  else if (poultry) $('dayHint').textContent = 'Poultry is delivered on Saturday or Sunday.';
+  else $('dayHint').textContent = estimateText();
+}
 
 async function placeOrder() {
   $('msg').textContent = '';
+  const church = isChurch();
   const name = $('name').value.trim();
   const phone = $('phone').value.replace(/\s/g, '');
-  const address = $('address').value.trim();
-  const area = $('area').value.trim();
-  const pin = $('pin').value.trim();
-  const mapLink = $('mapLink').value.trim();
-  const day = $('day').value;
   const email = $('email').value.trim();
+  const address = church ? 'At church (CBF)' : $('address').value.trim();
+  const area = church ? '-' : $('area').value.trim();
+  const pin = church ? '-' : $('pin').value.trim();
+  const mapLink = church ? '-' : $('mapLink').value.trim();
+  const day = getDeliveryDay();
   const items = Object.entries(cart).filter(([, q]) => q > 0)
-  .map(([id, qty]) => ({ id, qty, cut: cutChoice[id] || '' }));
-
-	
+    .map(([id, qty]) => ({ id, qty, cut: cutChoice[id] || '' }));
 
   if (!items.length) return $('msg').textContent = 'Please select at least one item.';
 
@@ -1049,14 +1110,15 @@ async function placeOrder() {
 
   if (!name || !/^\d{10}$/.test(phone)) return $('msg').textContent = 'Enter your name and a 10-digit phone number.';
   if (!isEmail(email)) return $('msg').textContent = 'Enter a valid email address.';
-  if (address.length < 10 || !area) return $('msg').textContent = 'Please enter your full address and area.';
-  if (!/^\d{6}$/.test(pin)) return $('msg').textContent = 'Enter a 6-digit pin code.';
-  if (!mapLink) return $('msg').textContent = 'Please share your location pin or paste a Google Maps link.';
+  if (!church) {
+    if (address.length < 10 || !area) return $('msg').textContent = 'Please enter your full address and area.';
+    if (!/^\d{6}$/.test(pin)) return $('msg').textContent = 'Enter a 6-digit pin code.';
+    if (!mapLink) return $('msg').textContent = 'Please share your location pin or paste a Google Maps link.';
+  }
   if (!day) return $('msg').textContent = 'Choose a delivery day.';
 
   $('orderBtn').disabled = true;
   try {
-    // email is sent to the server; without it, orders are saved with "undefined"
     const r = await post({
       action: 'order', name, phone, email, address, area, pin, mapLink, deliveryDay: day,
       discountCode: $('discount').value.trim(), items
@@ -1070,8 +1132,8 @@ async function placeOrder() {
     showPayment(r);
     for (const k in cart) delete cart[k];
     for (const k in cutChoice) delete cutChoice[k];
-	$('detailsBox').classList.add('hidden');     // <-- add this line
-    await loadProducts(false);
+    $('detailsBox').classList.add('hidden');
+    await loadProducts();
   } catch (e) {
     console.error(e);
     $('msg').textContent = 'Could not place order. Check your internet and try again.';

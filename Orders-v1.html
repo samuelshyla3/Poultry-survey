@@ -262,7 +262,7 @@ footer p{margin:0 0 12px}
   <!-- Shop -->
   <section id="shop">
    <div id="shopHero">
-     <div class="promo">🎉 First 20 customers get 5% off · <a class="wa-link">WhatsApp</a> us for your code</div>
+     <div class="promo">🎉 First 20 customers get 10% off · <a class="wa-link">WhatsApp</a> us for your code</div>
      <div class="hero">
        <h2>Farm food, the way God intended.</h2>
        <p>Clean products you can trace to the source, delivered to your door in Bengaluru every weekend.</p>
@@ -325,7 +325,7 @@ footer p{margin:0 0 12px}
 
     <label>Delivery location pin</label>
     <button type="button" class="btn btn-blue" style="margin-bottom:8px" onclick="getLocation()">📍 Use my current location</button>
-    <input id="mapLink" placeholder="Or paste a Google Maps link here">
+    <input id="mapLink" placeholder="13.034571,77.657009" oninput="refreshDelivery()">
     <p id="locMsg" class="muted"></p>
   </div>
 
@@ -341,6 +341,11 @@ footer p{margin:0 0 12px}
     </select>
   </div>
   <p id="dayHint" class="muted"></p>
+  <div class="fee-note">
+  <p><strong>Delivery charges:</strong> ₹50 for up to 2 km from our warehouse, then ₹11 for each extra km.</p>
+  <p>Buy in bulk to avoid delivery charges.</p>
+</div>
+<p id="feeLine" class="fee"></p>
 
   <button id="orderBtn" class="btn" onclick="placeOrder()">Place order</button>
   <p id="msg" class="err"></p>
@@ -470,7 +475,7 @@ footer p{margin:0 0 12px}
         <li><span>🤝</span><div><b>Fair to the farm</b><small>No middlemen, so the farm gets its fair share</small></div></li>
         <li><span>🚚</span><div><b>Weekend delivery</b><small>Order online, pay by UPI · Bengaluru</small></div></li>
       </ul>
-      <div class="intro-offer">🎉 First 20 customers get <b>5% off</b><small><a class="wa-link">WhatsApp</a> us to get your code</small></div>
+      <div class="intro-offer">🎉 First 20 customers get <b>10% off</b><small><a class="wa-link">WhatsApp</a> us to get your code</small></div>
       <button class="btn" id="introGo" onclick="closeIntro()">Start shopping</button>
       <button class="intro-sec" onclick="closeIntro(); showPage('recipes')">See how to cook our birds →</button>
     </div>
@@ -677,7 +682,7 @@ function applyWhatsApp(phone) {
   document.querySelectorAll('.wa-link').forEach(a => {
     if (!d) { a.removeAttribute('href'); a.classList.add('off'); return; }
     const num = d.length === 10 ? '91' + d : d;       // 10-digit Indian numbers get +91
-    a.href = 'https://wa.me/' + num + '?text=' + encodeURIComponent("Hi! I'd like the 5% discount code for my first order.");
+    a.href = 'https://wa.me/' + num + '?text=' + encodeURIComponent("Hi! I'd like the 10% discount code for my first order.");
     a.target = '_blank';
     a.rel = 'noopener';
     a.classList.remove('off');
@@ -1036,6 +1041,53 @@ function showPayment(r) {
   $('upiLink').href = upi;
   $('qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(upi);
 }
+// ===== Delivery charge settings =====
+const WAREHOUSE = {
+  lat: 13.034564,
+  lng: 77.657011
+};   // PUT YOUR WAREHOUSE COORDINATES HERE
+const BASE_FEE = 50;     // charge for up to BASE_KM
+const BASE_KM = 2;
+const PER_KM_FEE = 11;   // charge for each extra km (₹10 to ₹12)
+
+// Reads lat/lng from the pasted or auto-filled Google Maps link
+function getCoords() {
+  const link = $('mapLink').value || '';
+  const m = link.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)
+         || link.match(/[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/)
+         || link.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
+  return m ? { lat: parseFloat(m[1]), lng: parseFloat(m[2]) } : null;
+}
+
+// Straight-line distance in km between two points
+function distanceKm(a, b) {
+  const R = 6371, toRad = x => x * Math.PI / 180;
+  const dLat = toRad(b.lat - a.lat), dLng = toRad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 +
+            Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function feeForKm(km) {
+  if (km <= BASE_KM) return BASE_FEE;
+  return BASE_FEE + Math.ceil(km - BASE_KM) * PER_KM_FEE;
+}
+
+// Returns { fee, km, text } for the customer's current details
+function deliveryInfo() {
+  if (isChurch()) return { fee: 0, km: 0, text: 'Delivery charge: ₹0 (collected at church on Sunday)' };
+  if (WAREHOUSE.lat === 0 && WAREHOUSE.lng === 0) return { fee: null, km: null, text: '' };
+  const c = getCoords();
+  if (!c) return { fee: null, km: null, text: 'Share your location pin to see the delivery charge.' };
+  const km = distanceKm(WAREHOUSE, c);
+  const fee = feeForKm(km);
+  return { fee, km, text: `Delivery charge: ₹${fee} (about ${km.toFixed(1)} km from our warehouse)` };
+}
+
+function updateFee() {
+  $('feeLine').textContent = deliveryInfo().text;
+}
+
 // ===== Delivery rules =====
 function isCBF() {
   return /\bCBF\b/i.test($('name').value);
@@ -1084,6 +1136,7 @@ function refreshDelivery() {
   if (church) $('dayHint').textContent = 'Delivered at church on Sunday.';
   else if (poultry) $('dayHint').textContent = 'Poultry is delivered on Saturday or Sunday.';
   else $('dayHint').textContent = estimateText();
+  updateFee();
 }
 
 async function placeOrder() {
@@ -1097,6 +1150,7 @@ async function placeOrder() {
   const pin = church ? '-' : $('pin').value.trim();
   const mapLink = church ? '-' : $('mapLink').value.trim();
   const day = getDeliveryDay();
+  const coords = church ? null : getCoords();
   const items = Object.entries(cart).filter(([, q]) => q > 0)
     .map(([id, qty]) => ({ id, qty, cut: cutChoice[id] || '' }));
 
@@ -1116,13 +1170,16 @@ async function placeOrder() {
     if (!mapLink) return $('msg').textContent = 'Please share your location pin or paste a Google Maps link.';
   }
   if (!day) return $('msg').textContent = 'Choose a delivery day.';
+  if (!church && !coords) return $('msg').textContent = 'Share your location pin (or a Google Maps link) so we can calculate delivery.';
 
   $('orderBtn').disabled = true;
   try {
     const r = await post({
       action: 'order', name, phone, email, address, area, pin, mapLink, deliveryDay: day,
-      discountCode: $('discount').value.trim(), items
+      discountCode: $('discount').value.trim(), items,
+      lat: coords ? coords.lat : '', lng: coords ? coords.lng : ''
     });
+;
     if (r.status !== 'success') {
       $('msg').textContent = r.message;
       return;
@@ -1359,6 +1416,7 @@ async function sendReview() {
     msg.textContent = 'Could not send. Check your internet and try again.';
   }
 }
+
 loadDetails();
 loadProducts();
 initWhatsApp();

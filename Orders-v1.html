@@ -325,7 +325,7 @@ footer p{margin:0 0 12px}
 
     <label>Delivery location pin</label>
     <button type="button" class="btn btn-blue" style="margin-bottom:8px" onclick="getLocation()">📍 Use my current location</button>
-    <input id="mapLink" placeholder="13.034571,77.657009" oninput="refreshDelivery()">
+    <input id="mapLink" placeholder="Paste Google Maps link here" oninput="refreshDelivery()">
     <p id="locMsg" class="muted"></p>
   </div>
 
@@ -341,11 +341,6 @@ footer p{margin:0 0 12px}
     </select>
   </div>
   <p id="dayHint" class="muted"></p>
-  <div class="fee-note">
-  <p><strong>Delivery charges:</strong> ₹50 for up to 2 km from our warehouse, then ₹11 for each extra km.</p>
-  <p>Buy in bulk to avoid delivery charges.</p>
-</div>
-<p id="feeLine" class="fee"></p>
 
   <button id="orderBtn" class="btn" onclick="placeOrder()">Place order</button>
   <p id="msg" class="err"></p>
@@ -1041,52 +1036,17 @@ function showPayment(r) {
   $('upiLink').href = upi;
   $('qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(upi);
 }
-// ===== Delivery charge settings =====
-const WAREHOUSE = {
-  lat: 13.034564,
-  lng: 77.657011
-};   // PUT YOUR WAREHOUSE COORDINATES HERE
-const BASE_FEE = 50;     // charge for up to BASE_KM
-const BASE_KM = 2;
-const PER_KM_FEE = 11;   // charge for each extra km (₹10 to ₹12)
-
-// Reads lat/lng from the pasted or auto-filled Google Maps link
+// Reads lat and lng from a Google Maps link or plain "lat,lng" text
 function getCoords() {
-  const link = $('mapLink').value || '';
-  const m = link.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)
-         || link.match(/[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/)
-         || link.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
-  return m ? { lat: parseFloat(m[1]), lng: parseFloat(m[2]) } : null;
+  const link = String($('mapLink').value || '').trim();
+  const m = link.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/)
+         || link.match(/[?&](?:q|query|ll|center)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i)
+         || link.match(/^(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)$/);
+  if (!m) return null;
+  const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
 }
 
-// Straight-line distance in km between two points
-function distanceKm(a, b) {
-  const R = 6371, toRad = x => x * Math.PI / 180;
-  const dLat = toRad(b.lat - a.lat), dLng = toRad(b.lng - a.lng);
-  const h = Math.sin(dLat / 2) ** 2 +
-            Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
-
-function feeForKm(km) {
-  if (km <= BASE_KM) return BASE_FEE;
-  return BASE_FEE + Math.ceil(km - BASE_KM) * PER_KM_FEE;
-}
-
-// Returns { fee, km, text } for the customer's current details
-function deliveryInfo() {
-  if (isChurch()) return { fee: 0, km: 0, text: 'Delivery charge: ₹0 (collected at church on Sunday)' };
-  if (WAREHOUSE.lat === 0 && WAREHOUSE.lng === 0) return { fee: null, km: null, text: '' };
-  const c = getCoords();
-  if (!c) return { fee: null, km: null, text: 'Share your location pin to see the delivery charge.' };
-  const km = distanceKm(WAREHOUSE, c);
-  const fee = feeForKm(km);
-  return { fee, km, text: `Delivery charge: ₹${fee} (about ${km.toFixed(1)} km from our warehouse)` };
-}
-
-function updateFee() {
-  $('feeLine').textContent = deliveryInfo().text;
-}
 
 // ===== Delivery rules =====
 function isCBF() {
@@ -1136,7 +1096,6 @@ function refreshDelivery() {
   if (church) $('dayHint').textContent = 'Delivered at church on Sunday.';
   else if (poultry) $('dayHint').textContent = 'Poultry is delivered on Saturday or Sunday.';
   else $('dayHint').textContent = estimateText();
-  updateFee();
 }
 
 async function placeOrder() {

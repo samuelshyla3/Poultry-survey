@@ -1065,6 +1065,7 @@ const WAREHOUSE = {
 const BASE_FEE = 50;     // charge for up to BASE_KM
 const BASE_KM = 2;
 const PER_KM_FEE = 11;   // charge for each extra km (₹10 to ₹12)
+const ROAD_FACTOR = 1.3;   // road distance is about 30% longer than straight-line distance
 
 function getCoords() {
   let link = $('mapLink').value || '';
@@ -1107,7 +1108,7 @@ function deliveryInfo() {
   if (WAREHOUSE.lat === 0 && WAREHOUSE.lng === 0) return { fee: null, km: null, text: '' };
   const c = getCoords();
   if (!c) return { fee: null, km: null, text: 'Share your location pin to see the delivery charge.' };
-  const km = distanceKm(WAREHOUSE, c);
+    const km = distanceKm(WAREHOUSE, c) * ROAD_FACTOR;
   const fee = feeForKm(km);
   return { fee, km, text: `Delivery charge: ₹${fee} (about ${km.toFixed(1)} km from our warehouse)` };
 }

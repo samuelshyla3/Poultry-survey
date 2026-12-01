@@ -1014,7 +1014,9 @@ function getLocation() {
 async function resolveShortLink() {
   const input = $('mapLink');
   const v = input.value.trim();
-  if (/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(v)) {
+  const isMapsLink = /^https?:\/\/((www\.)?google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(v);
+  // Ask the server when it's a short link, or a Maps link with no readable coordinates
+  if (isMapsLink && (/goo\.gl/i.test(v) || !getCoords())) {
     $('locMsg').textContent = 'Reading your link...';
     try {
       const r = await post({ action: 'resolve', url: v });

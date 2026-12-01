@@ -1178,11 +1178,7 @@ function resetOrderButton() {
 async function placeOrder() {
   if (placing) return;
   $('msg').textContent = '';
-async function placeOrder() {
-  if (placing) return;
-  $('msg').textContent = '';
-  await resolveShortLink();   // NEW: resolve a pasted short link before reading it
-  const church = isChurch();
+  await resolveShortLink();   // resolve a pasted short link before reading it
   const church = isChurch();
   const name = $('name').value.trim();
   const phone = $('phone').value.replace(/\s/g, '');

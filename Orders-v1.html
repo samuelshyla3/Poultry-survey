@@ -1103,14 +1103,32 @@ function feeForKm(km) {
 }
 
 // Returns { fee, km, text } for the customer's current details
+const kmCache = {};     // key "lat,lng" -> km (null = lookup failed)
+const kmPending = {};
+
+function fetchRoadKm(c) {
+  const key = c.lat + ',' + c.lng;
+  if (kmCache[key] !== undefined || kmPending[key]) return;
+  kmPending[key] = true;
+  post({ action: 'distance', lat: c.lat, lng: c.lng })
+    .then(r => { kmCache[key] = (r.status === 'success' && r.km) ? r.km : null; })
+    .catch(e => { console.error(e); kmCache[key] = null; })
+    .finally(() => { delete kmPending[key]; refreshDelivery(); });
+}
+
 function deliveryInfo() {
   if (isChurch()) return { fee: 0, km: 0, text: 'Delivery charge: ₹0 (collected at church on Sunday)' };
   if (WAREHOUSE.lat === 0 && WAREHOUSE.lng === 0) return { fee: null, km: null, text: '' };
   const c = getCoords();
   if (!c) return { fee: null, km: null, text: 'Share your location pin to see the delivery charge.' };
-    const km = distanceKm(WAREHOUSE, c) * ROAD_FACTOR;
+
+  const key = c.lat + ',' + c.lng;
+  fetchRoadKm(c);                                   // ask the server (only once per location)
+  const road = kmCache[key];
+  const km = road || distanceKm(WAREHOUSE, c) * ROAD_FACTOR;   // estimate until the server replies
   const fee = feeForKm(km);
-  return { fee, km, text: `Delivery charge: ₹${fee} (about ${km.toFixed(1)} km from our warehouse)` };
+  const note = (road === undefined) ? ' (checking road distance...)' : '';
+  return { fee, km, text: `Delivery charge: ₹${fee} (about ${km.toFixed(1)} km by road from our warehouse)${note}` };
 }
 
 function updateFee() {

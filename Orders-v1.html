@@ -325,7 +325,10 @@ footer p{margin:0 0 12px}
 
     <label>Delivery location pin</label>
     <button type="button" class="btn btn-blue" style="margin-bottom:8px" onclick="getLocation()">📍 Use my current location</button>
-    <input id="mapLink" placeholder="Paste Google Maps link here" oninput="refreshDelivery()">
+   <input id="mapLink" placeholder="Paste Google Maps link here"
+       oninput="refreshDelivery()"
+       onchange="resolveShortLink()"
+       onpaste="setTimeout(resolveShortLink, 50)">
     <p id="locMsg" class="muted"></p>
   </div>
 
@@ -341,6 +344,7 @@ footer p{margin:0 0 12px}
     </select>
   </div>
   <p id="dayHint" class="muted"></p>
+<p id="feeLine" class="fee"></p>
 
   <button id="orderBtn" class="btn" onclick="placeOrder()">Place order</button>
   <p id="msg" class="err"></p>
@@ -492,6 +496,9 @@ const openCats = new Set();    // remembers which categories are open
 let activeCat = 'All';
 let searchText = '';
 let currentOrderId = '';
+const newId = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+  : Date.now().toString(36) + Math.random().toString(36).slice(2);
+let orderRequestId = newId();   // unique ID per order attempt, prevents duplicates
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const $ = id => document.getElementById(id);
@@ -1003,6 +1010,20 @@ function getLocation() {
     { enableHighAccuracy: true, timeout: 15000 }
   );
 }
+async function resolveShortLink() {
+  const v = $('mapLink').value.trim();
+  if (/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(v)) {
+    $('locMsg').textContent = 'Reading your link...';
+    try {
+      const r = await post({ action: 'resolve', url: v });
+      if (r.status === 'success' && r.url) $('mapLink').value = r.url;
+    } catch (e) { console.error(e); }
+    $('locMsg').textContent = getCoords()
+      ? 'Location found ✔'
+      : 'Could not read this link. Use the "Use my current location" button.';
+  }
+  refreshDelivery();
+}
 
 function nextDate(dayName) {
   const d = new Date();
@@ -1036,17 +1057,64 @@ function showPayment(r) {
   $('upiLink').href = upi;
   $('qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(upi);
 }
-// Reads lat and lng from a Google Maps link or plain "lat,lng" text
+// ===== Delivery charge settings =====
+const WAREHOUSE = {
+  lat: 13.034564,
+  lng: 77.657011
+};   // PUT YOUR WAREHOUSE COORDINATES HERE
+const BASE_FEE = 50;     // charge for up to BASE_KM
+const BASE_KM = 2;
+const PER_KM_FEE = 11;   // charge for each extra km (₹10 to ₹12)
+
 function getCoords() {
-  const link = String($('mapLink').value || '').trim();
-  const m = link.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/)
-         || link.match(/[?&](?:q|query|ll|center)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i)
-         || link.match(/^(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)$/);
-  if (!m) return null;
-  const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
-  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+  let link = $('mapLink').value || '';
+  try { link = decodeURIComponent(link); } catch (e) { /* keep raw text */ }
+  const num = '(-?\\d{1,3}\\.\\d+)';
+  const patterns = [
+    new RegExp('!3d' + num + '!4d' + num),                        // exact pin in place links
+    new RegExp('@' + num + ',' + num),                            // @lat,lng (map centre)
+    new RegExp('[?&](?:q|query|ll|center|destination|daddr)=\\s*' + num + '\\s*,\\s*' + num),
+    new RegExp('/(?:place|search|dir)/[^@]*?' + num + ',\\s*' + num),
+    new RegExp(num + '\\s*,\\s*' + num)                           // plain "lat, lng"
+  ];
+  for (const re of patterns) {
+    const m = link.match(re);
+    if (m) {
+      const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+      if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
+    }
+  }
+  return null;
 }
 
+// Straight-line distance in km between two points
+function distanceKm(a, b) {
+  const R = 6371, toRad = x => x * Math.PI / 180;
+  const dLat = toRad(b.lat - a.lat), dLng = toRad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 +
+            Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function feeForKm(km) {
+  if (km <= BASE_KM) return BASE_FEE;
+  return BASE_FEE + Math.ceil(km - BASE_KM) * PER_KM_FEE;
+}
+
+// Returns { fee, km, text } for the customer's current details
+function deliveryInfo() {
+  if (isChurch()) return { fee: 0, km: 0, text: 'Delivery charge: ₹0 (collected at church on Sunday)' };
+  if (WAREHOUSE.lat === 0 && WAREHOUSE.lng === 0) return { fee: null, km: null, text: '' };
+  const c = getCoords();
+  if (!c) return { fee: null, km: null, text: 'Share your location pin to see the delivery charge.' };
+  const km = distanceKm(WAREHOUSE, c);
+  const fee = feeForKm(km);
+  return { fee, km, text: `Delivery charge: ₹${fee} (about ${km.toFixed(1)} km from our warehouse)` };
+}
+
+function updateFee() {
+  $('feeLine').textContent = deliveryInfo().text;
+}
 
 // ===== Delivery rules =====
 function isCBF() {
@@ -1096,10 +1164,25 @@ function refreshDelivery() {
   if (church) $('dayHint').textContent = 'Delivered at church on Sunday.';
   else if (poultry) $('dayHint').textContent = 'Poultry is delivered on Saturday or Sunday.';
   else $('dayHint').textContent = estimateText();
+  updateFee();
+}
+
+let placing = false;
+
+function resetOrderButton() {
+  placing = false;
+  $('orderBtn').disabled = false;
+  $('orderBtn').textContent = 'Place order';
 }
 
 async function placeOrder() {
+  if (placing) return;
   $('msg').textContent = '';
+async function placeOrder() {
+  if (placing) return;
+  $('msg').textContent = '';
+  await resolveShortLink();   // NEW: resolve a pasted short link before reading it
+  const church = isChurch();
   const church = isChurch();
   const name = $('name').value.trim();
   const phone = $('phone').value.replace(/\s/g, '');
@@ -1131,31 +1214,44 @@ async function placeOrder() {
   if (!day) return $('msg').textContent = 'Choose a delivery day.';
   if (!church && !coords) return $('msg').textContent = 'Share your location pin (or a Google Maps link) so we can calculate delivery.';
 
+  // Lock the button while the order is sent
+  placing = true;
   $('orderBtn').disabled = true;
+  $('orderBtn').textContent = 'Placing order...';
+
+  // Step A: send the order. Only a network failure lands here.
+  let r;
   try {
-    const r = await post({
+    r = await post({
       action: 'order', name, phone, email, address, area, pin, mapLink, deliveryDay: day,
       discountCode: $('discount').value.trim(), items,
-      lat: coords ? coords.lat : '', lng: coords ? coords.lng : ''
+      lat: coords ? coords.lat : '', lng: coords ? coords.lng : '',
+      requestId: orderRequestId
     });
-;
-    if (r.status !== 'success') {
-      $('msg').textContent = r.message;
-      return;
-    }
-    saveDetails();
-    showConfirmation(r, day, items);
-    showPayment(r);
-    for (const k in cart) delete cart[k];
-    for (const k in cutChoice) delete cutChoice[k];
-    $('detailsBox').classList.add('hidden');
-    await loadProducts();
   } catch (e) {
     console.error(e);
-    $('msg').textContent = 'Could not place order. Check your internet and try again.';
-  } finally {
-    $('orderBtn').disabled = false;
+    $('msg').textContent = 'Network problem. Check "Report a problem" or WhatsApp us before retrying, in case your order went through.';
+    resetOrderButton();
+    return;
   }
+
+  // Step B: the server refused the order
+  if (r.status !== 'success') {
+    $('msg').textContent = r.message;
+    resetOrderButton();
+    return;
+  }
+
+  // Step C: the order is saved. Nothing below may send the customer back to the form.
+  orderRequestId = newId();   // next order gets a new ID
+  try { saveDetails(); } catch (e) { console.error(e); }
+  try { showConfirmation(r, day, items); } catch (e) { console.error(e); }
+  try { showPayment(r); } catch (e) { console.error(e); }
+  for (const k in cart) delete cart[k];
+  for (const k in cutChoice) delete cutChoice[k];
+  $('detailsBox').classList.add('hidden');
+  resetOrderButton();
+  loadProducts(false);   // refresh stock in the background, don't await
 }
 
 function saveDetails() {

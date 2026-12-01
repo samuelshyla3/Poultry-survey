@@ -410,11 +410,12 @@ footer p{margin:0 0 12px}
     <div class="steplbl"><span>Cart</span><span>Details</span><span>Pay</span></div>
     <img class="logo" src="images/logo.png" alt="The King's Farmer logo">
     <h2>The King's Farmer</h2>
-    <div class="tick">✅</div>
-    <p class="ok">Thank you, your order is placed!</p>
+    <div class="tick">⏳</div>
+    <p class="ok">Order received. Please complete the payment below to confirm it.</p>
     <p>Order number: <b id="confOrderId"></b></p>
     <p>Expected delivery: <b id="confDate"></b></p>
     <div id="confItems" style="margin-top:12px"></div>
+	<div id="summary"></div>
     <div class="row big"><span>Total</span><span id="confTotal"></span></div>
 
     <div id="payBox" class="hidden" style="margin-top:16px;text-align:left">
@@ -1047,12 +1048,20 @@ function showConfirmation(r, day, items) {
   $('about').classList.add('hidden');
   $('confirm').classList.remove('hidden');
   window.scrollTo(0, 0);
+  // Add inside showConfirmation, using the element your page uses for the summary
+  const parts = [
+    `<div class="row"><span>Items</span><span>₹${r.itemsTotal}</span></div>`,
+    r.discount ? `<div class="row"><span>Discount</span><span>-₹${r.discount}</span></div>` : '',
+    `<div class="row"><span>Delivery charge</span><span>${r.deliveryFee ? '₹' + r.deliveryFee : 'Free'}</span></div>`
+  ];
+  $('summary').innerHTML = parts.join('');
+   // replace 'summary' with your element id
 }
 
 function showPayment(r) {
   currentOrderId = r.orderId;
   $('payBox').classList.remove('hidden');
-  $('orderInfo').textContent = `Pay ₹${r.total} to confirm order ${r.orderId}`;
+  $('orderInfo').textContent = `Pay ₹${r.total} (items ₹${r.itemsTotal}${r.discount ? ' - discount ₹' + r.discount : ''} + delivery ₹${r.deliveryFee}) for order ${r.orderId}`;
   const upi = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(PAYEE_NAME)}&am=${r.total}&cu=INR&tn=${encodeURIComponent(r.orderId)}`;
   $('upiLink').href = upi;
   $('qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(upi);
@@ -1287,7 +1296,7 @@ async function submitUtr() {
   try {
     const r = await post({ action: 'payment', orderId: currentOrderId, utr });
     if (r.status === 'success') {
-      $('payBox').innerHTML = `<h3>Thank you!</h3><p>Payment noted for order ${currentOrderId}. We will confirm once we check your bank.</p>`;
+      $('payBox').innerHTML = `<h3>Payment details received</h3><p>Order ${currentOrderId} will be confirmed once we verify your payment in our bank.</p>`;
     } else {
       $('utrMsg').textContent = r.message;
     }

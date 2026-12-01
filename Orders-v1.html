@@ -1018,12 +1018,25 @@ async function resolveShortLink() {
     try {
       const r = await post({ action: 'resolve', url: v });
       if (r.status === 'success' && r.url) $('mapLink').value = r.url;
+	 const direct = coordsFromText(linkInput.value);   // use your input's variable name
+if (direct) { /* use direct as the coordinates, same as the other success path */ 
     } catch (e) { console.error(e); }
     $('locMsg').textContent = getCoords()
       ? 'Location found ✔'
       : 'Could not read this link. Use the "Use my current location" button.';
   }
   refreshDelivery();
+}
+// Pull lat/lng out of any Google Maps link or plain "lat, lng" text
+function coordsFromText(text) {
+  const t = decodeURIComponent(String(text || '').trim());
+  const m = t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)
+         || t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)
+         || t.match(/[?&](?:q|ll|center|destination)=(-?\d+\.\d+),(-?\d+\.\d+)/)
+         || t.match(/^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$/);
+  if (!m) return null;
+  const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+  return (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) ? { lat, lng } : null;
 }
 
 function nextDate(dayName) {

@@ -262,7 +262,7 @@ footer p{margin:0 0 12px}
   <!-- Shop -->
   <section id="shop">
    <div id="shopHero">
-     <div class="promo">🎉 First 20 customers get 5% off · <a class="wa-link">WhatsApp</a> us for your code</div>
+     <div class="promo">🎉 First 20 customers get 10% off · <a class="wa-link">WhatsApp</a> us for your code</div>
      <div class="hero">
        <h2>Farm food, the way God intended.</h2>
        <p>Clean products you can trace to the source, delivered to your door in Bengaluru every weekend.</p>
@@ -311,6 +311,12 @@ footer p{margin:0 0 12px}
     <label>How will you receive your order?</label>
     <label><input type="radio" name="dtype" value="home" checked onchange="refreshDelivery()"> Home delivery</label>
     <label><input type="radio" name="dtype" value="church" onchange="refreshDelivery()"> At church (CBF)</label>
+  </div>
+    <!-- Shown only when the name contains GBF -->
+  <div id="gbfBox" class="hidden">
+    <label>How will you receive your order? (GBF)</label>
+    <label><input type="radio" name="gtype" value="home" checked onchange="refreshDelivery()"> Home delivery</label>
+    <label><input type="radio" name="gtype" value="church" onchange="refreshDelivery()"> At church (GBF)</label>
   </div>
 
   <!-- Hidden when "At church" is selected -->
@@ -475,7 +481,7 @@ footer p{margin:0 0 12px}
         <li><span>🤝</span><div><b>Fair to the farm</b><small>No middlemen, so the farm gets its fair share</small></div></li>
         <li><span>🚚</span><div><b>Weekend delivery</b><small>Order online, pay by UPI · Bengaluru</small></div></li>
       </ul>
-      <div class="intro-offer">🎉 First 20 customers get <b>5% off</b><small><a class="wa-link">WhatsApp</a> us to get your code</small></div>
+      <div class="intro-offer">🎉 First 20 customers get <b>10% off</b><small><a class="wa-link">WhatsApp</a> us to get your code</small></div>
       <button class="btn" id="introGo" onclick="closeIntro()">Start shopping</button>
       <button class="intro-sec" onclick="closeIntro(); showPage('recipes')">See how to cook our birds →</button>
     </div>
@@ -685,7 +691,7 @@ function applyWhatsApp(phone) {
   document.querySelectorAll('.wa-link').forEach(a => {
     if (!d) { a.removeAttribute('href'); a.classList.add('off'); return; }
     const num = d.length === 10 ? '91' + d : d;       // 10-digit Indian numbers get +91
-    a.href = 'https://wa.me/' + num + '?text=' + encodeURIComponent("Hi! I'd like the 5% discount code for my first order.");
+    a.href = 'https://wa.me/' + num + '?text=' + encodeURIComponent("Hi! I'd like the 10% discount code for my first order.");
     a.target = '_blank';
     a.rel = 'noopener';
     a.classList.remove('off');
@@ -1152,9 +1158,22 @@ function isCBF() {
   return /\bCBF\b/i.test($('name').value);
 }
 
-function isChurch() {
+function isGBF() {
+  return /\bGBF\b/i.test($('name').value);
+}
+
+function isCBFPickup() {
   const sel = document.querySelector('input[name=dtype]:checked');
   return isCBF() && !!sel && sel.value === 'church';
+}
+
+function isGBFPickup() {
+  const sel = document.querySelector('input[name=gtype]:checked');
+  return isGBF() && !!sel && sel.value === 'church';
+}
+
+function isChurch() {
+  return isCBFPickup() || isGBFPickup();
 }
 
 function hasPoultryInCart() {
@@ -1182,6 +1201,9 @@ function getDeliveryDay() {
 function refreshDelivery() {
   const cbf = isCBF();
   $('churchBox').classList.toggle('hidden', !cbf);
+  const gbf = isGBF();
+  $('gbfBox').classList.toggle('hidden', !gbf);
+  if (!gbf) document.querySelector('input[name=gtype][value=home]').checked = true;
   if (!cbf) document.querySelector('input[name=dtype][value=home]').checked = true;
 
   const church = isChurch();
@@ -1214,7 +1236,7 @@ async function placeOrder() {
   const name = $('name').value.trim();
   const phone = $('phone').value.replace(/\s/g, '');
   const email = $('email').value.trim();
-  const address = church ? 'At church (CBF)' : $('address').value.trim();
+  const address = church ? (isCBFPickup() ? 'At church (CBF)' : 'At church (GBF)') : $('address').value.trim();
   const area = church ? '-' : $('area').value.trim();
   const pin = church ? '-' : $('pin').value.trim();
   const mapLink = church ? '-' : $('mapLink').value.trim();

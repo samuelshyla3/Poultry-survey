@@ -417,7 +417,7 @@ footer p{margin:0 0 12px}
     <img class="logo" src="images/logo.png" alt="The King's Farmer logo">
     <h2>The King's Farmer</h2>
     <div class="tick">⏳</div>
-    <p class="ok">Order received. Please complete the payment below to confirm it.</p>
+    <p class="ok">Almost done! Pay below and submit your UTR to place your order.</p>
     <p>Order number: <b id="confOrderId"></b></p>
     <p>Expected delivery: <b id="confDate"></b></p>
     <div id="confItems" style="margin-top:12px"></div>
@@ -437,7 +437,7 @@ footer p{margin:0 0 12px}
       <p id="utrMsg" class="err"></p>
     </div>
 
-    <button class="btn" style="margin-top:16px" onclick="location.reload()">Place another order</button>
+    <button class="btn" style="margin-top:16px" onclick="if (!awaitingPayment || confirm('Your order is not placed yet. Start over?')) location.reload()">Place another order</button>
   </section>
 
 </main>
@@ -493,7 +493,10 @@ const API = 'https://script.google.com/macros/s/AKfycbxluhNaN4rfkPVHwv7uBvK2A5qo
 const UPI_ID = '7558016420@slc';        // your real UPI ID        // your real UPI ID
 const PAYEE_NAME = "The King's Farmer";          // name shown in the UPI app
 // ================================
-
+let awaitingPayment = false;
+window.addEventListener('beforeunload', e => {
+  if (awaitingPayment) { e.preventDefault(); e.returnValue = ''; }
+});
 let reviewList = [];
 let reviewStats = {};
 let products = [];
@@ -511,6 +514,7 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 const $ = id => document.getElementById(id);
 
 function showPage(name) {
+  if (awaitingPayment && !confirm('Your order is not placed until you submit your UTR. Leave this page?')) return;
   ['shop', 'recipes', 'about', 'support'].forEach(id => $(id).classList.toggle('hidden', id !== name));
   $('confirm').classList.add('hidden');
   document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.page === name));
@@ -1279,7 +1283,7 @@ async function placeOrder() {
     });
   } catch (e) {
     console.error(e);
-    $('msg').textContent = 'Network problem. Check "Report a problem" or WhatsApp us before retrying, in case your order went through.';
+    $('msg').textContent = 'Network problem. Please check your internet and tap Place order again.';
     resetOrderButton();
     return;
   }
@@ -1291,11 +1295,11 @@ async function placeOrder() {
     return;
   }
 
-  // Step C: the order is saved. Nothing below may send the customer back to the form.
+  // Step C: the quote is ready. Nothing is saved until the UTR is submitted.
   orderRequestId = newId();   // next order gets a new ID
   try { saveDetails(); } catch (e) { console.error(e); }
   try { showConfirmation(r, day, items); } catch (e) { console.error(e); }
-  try { showPayment(r); } catch (e) { console.error(e); }
+  try { showPayment(r); awaitingPayment = true; } catch (e) { console.error(e); }
   for (const k in cart) delete cart[k];
   for (const k in cutChoice) delete cutChoice[k];
   $('detailsBox').classList.add('hidden');
@@ -1315,17 +1319,24 @@ function saveDetails() {
 }
 
 async function submitUtr() {
+  const btn = document.querySelector('#payBox .btn:not(#upiLink)');
+  if (btn) btn.disabled = true;
   $('utrMsg').textContent = '';
   const utr = $('utr').value.trim();
   if (!/^\d{12}$/.test(utr)) return $('utrMsg').textContent = 'UTR must be 12 digits.';
   try {
     const r = await post({ action: 'payment', orderId: currentOrderId, utr });
     if (r.status === 'success') {
-      $('payBox').innerHTML = `<h3>Payment details received</h3><p>Order ${currentOrderId} will be confirmed once we verify your payment in our bank.</p>`;
-    } else {
-      $('utrMsg').textContent = r.message;
-    }
+      document.querySelector('#confirm .tick').textContent = '✅';
+      document.querySelector('#confirm .ok').textContent = 'Thank you, your order is placed!';
+      $('payBox').innerHTML = `<h3>Order ${currentOrderId} placed</h3><p>We will confirm it once we verify your payment in our bank.</p>`;
+    awaitingPayment = false;
+} else {
+  if (btn) btn.disabled = false;
+  $('utrMsg').textContent = r.message;
+}
   } catch (e) {
+    if (btn) btn.disabled = false;
     $('utrMsg').textContent = 'Could not send. Check your internet and try again.';
   }
 }

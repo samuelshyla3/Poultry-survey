@@ -1075,9 +1075,9 @@ function showPayment(r) {
   currentOrderId = r.orderId;
   $('payBox').classList.remove('hidden');
   $('orderInfo').textContent = `Pay ₹${r.total} (items ₹${r.itemsTotal}${r.discount ? ' - discount ₹' + r.discount : ''} + delivery ₹${r.deliveryFee}) for order ${r.orderId}`;
-  const upi = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(PAYEE_NAME)}&am=${r.total}&cu=INR&tn=${encodeURIComponent(r.orderId)}`;
+ const upi = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(PAYEE_NAME)}&am=${Number(r.total).toFixed(2)}&cu=INR&tn=${encodeURIComponent('Order ' + r.orderId)}`;
   $('upiLink').href = upi;
-  $('qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(upi);
+  <img id="qr" src="images/slice-qr.jpeg" alt="Slice UPI QR code for 7558016420@slc" style="display:block;width:240px;height:auto;max-width:100%;margin:14px auto">
 }
 // ===== Delivery charge settings =====
 const WAREHOUSE = {

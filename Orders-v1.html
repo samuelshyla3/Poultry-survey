@@ -427,7 +427,7 @@ footer p{margin:0 0 12px}
     <div id="payBox" class="hidden" style="margin-top:16px;text-align:left">
       <h3 id="orderInfo"></h3>
       <p class="muted">Scan the QR with any UPI app, or tap the button on your phone.</p>
-      <img id="qr" width="220" height="220" alt="UPI QR code">
+      <img id="qr" alt="UPI QR code">
       <a id="upiLink" class="btn" style="display:block;text-align:center;text-decoration:none">Pay with UPI app</a>
 
       <h4>After you pay</h4>
@@ -1077,7 +1077,10 @@ function showPayment(r) {
   $('orderInfo').textContent = `Pay ₹${r.total} (items ₹${r.itemsTotal}${r.discount ? ' - discount ₹' + r.discount : ''} + delivery ₹${r.deliveryFee}) for order ${r.orderId}`;
  const upi = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(PAYEE_NAME)}&am=${Number(r.total).toFixed(2)}&cu=INR&tn=${encodeURIComponent('Order ' + r.orderId)}`;
   $('upiLink').href = upi;
-  <img id="qr" src="images/slice-qr.jpeg" alt="Slice UPI QR code for 7558016420@slc" style="display:block;width:240px;height:auto;max-width:100%;margin:14px auto">
+   const qr = $('qr');
+  qr.src = 'images/slice-qr.jpeg';
+  qr.alt = 'Slice UPI QR code for ' + UPI_ID;
+  qr.style.cssText = 'display:block;width:240px;height:auto;max-width:100%;margin:14px auto';
 }
 // ===== Delivery charge settings =====
 const WAREHOUSE = {
@@ -1320,10 +1323,10 @@ function saveDetails() {
 
 async function submitUtr() {
   const btn = document.querySelector('#payBox .btn:not(#upiLink)');
-  if (btn) btn.disabled = true;
   $('utrMsg').textContent = '';
   const utr = $('utr').value.trim();
   if (!/^\d{12}$/.test(utr)) return $('utrMsg').textContent = 'UTR must be 12 digits.';
+  if (btn) btn.disabled = true;
   try {
     const r = await post({ action: 'payment', orderId: currentOrderId, utr });
     if (r.status === 'success') {

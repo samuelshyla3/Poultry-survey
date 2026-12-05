@@ -1253,7 +1253,7 @@ async function placeOrder() {
 
   const noCut = items.find(it => {
     const p = products.find(x => x.id === it.id);
-    return p.cuts.length && !it.cut;
+    return (p.cuts || []).length && !it.cut;
   });
   if (noCut) return $('msg').textContent = 'Please choose a cut for ' + products.find(x => x.id === noCut.id).name + '.';
 

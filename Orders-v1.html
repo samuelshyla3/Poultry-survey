@@ -440,7 +440,7 @@ footer p{margin:0 0 12px}
     <button class="btn" style="margin-top:16px" onclick="if (!awaitingPayment || confirm('Your order is not placed yet. Start over?')) location.reload()">Place another order</button>
   </section>
 	
-<section id="track" class="page" style="display:none">
+<section id="track" class="hidden">
   <h2>Track your order</h2>
   <input id="trkId" placeholder="Enter order number, e.g. FF12AB34">
   <button class="btn" onclick="trackOrder()">View order</button>
@@ -524,7 +524,7 @@ const $ = id => document.getElementById(id);
 
 function showPage(name) {
   if (awaitingPayment && !confirm('Your order is not placed until you submit your UTR. Leave this page?')) return;
-  ['shop', 'recipes', 'about', 'support'].forEach(id => $(id).classList.toggle('hidden', id !== name));
+  ['shop', 'recipes', 'about', 'support', 'track'].forEach(id => $(id).classList.toggle('hidden', id !== name));
   $('confirm').classList.add('hidden');
   document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.page === name));
   if (name === 'about') loadAbout();

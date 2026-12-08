@@ -439,6 +439,14 @@ footer p{margin:0 0 12px}
 
     <button class="btn" style="margin-top:16px" onclick="if (!awaitingPayment || confirm('Your order is not placed yet. Start over?')) location.reload()">Place another order</button>
   </section>
+	
+<section id="track" class="page" style="display:none">
+  <h2>Track your order</h2>
+  <input id="trkId" placeholder="Enter order number, e.g. FF12AB34">
+  <button class="btn" onclick="trackOrder()">View order</button>
+  <p id="trkMsg"></p>
+  <div id="receipt"></div>
+</section>
 
 </main>
 
@@ -450,6 +458,7 @@ footer p{margin:0 0 12px}
       <button onclick="showPage('recipes')">Recipes</button>
       <button onclick="showPage('about')">About us</button>
       <button onclick="showPage('support')">Help &amp; Reviews</button>
+	  <button onclick="showPage('track')">Track your order</button>
     </div>
   </div>
 </footer>
@@ -1544,6 +1553,40 @@ document.addEventListener('visibilitychange', () => {
 });
 loadReviews();
 showIntroOnce();
+async function trackOrder() {
+  const out = $('receipt'), msg = $('trkMsg');
+  out.textContent = ''; msg.textContent = 'Looking up…';
+  let r;
+  try { r = await post({ action: 'lookup', orderId: $('trkId').value }); }
+  catch (e) { msg.textContent = 'Network problem. Please try again.'; return; }
+  if (r.status !== 'success') { msg.textContent = r.message; return; }
+  msg.textContent = '';
+
+  const add = (tag, text, parent) => {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    (parent || out).appendChild(el);
+    return el;
+  };
+  const money = n => '₹' + Number(n).toFixed(2);
+
+  add('h3', r.shop);
+  add('p', 'Order ' + r.orderId + ' · ' + r.orderedOn);
+  add('p', 'Status: ' + r.orderStatus);
+  add('p', 'Ordered by: ' + r.name + (r.phone ? ' (' + r.phone + ')' : ''));
+  add('p', 'Delivery: ' + r.deliveryDay + ' · ' + r.address);
+  add('h4', 'Items');
+  const ul = add('ul', '');
+  r.items.forEach(i => add('li', i, ul));
+  add('p', 'Items total: ' + money(r.itemsTotal));
+  if (r.discount > 0) add('p', 'Discount' + (r.discountCode ? ' (' + r.discountCode + ')' : '') + ': -' + money(r.discount));
+  add('p', 'Delivery fee: ' + money(r.deliveryFee));
+  add('h3', 'Total paid: ' + money(r.total));
+
+  const btn = add('button', 'Print / Save as PDF');
+  btn.className = 'btn';
+  btn.onclick = () => window.print();
+}
 </script>
 </body>
 </html>

@@ -426,8 +426,8 @@ footer p{margin:0 0 12px}
 
     <div id="payBox" class="hidden" style="margin-top:16px;text-align:left">
       <h3 id="orderInfo"></h3>
-      <p class="muted">Scan the QR with any UPI app, or tap the button on your phone.</p>
-      <img id="qr" alt="UPI QR code">
+      <p class="muted">Scan the QR or tap the button, then <b>enter the exact amount shown above</b>.</p>
+      <img id="qr" src="images/slice-qr.jpeg" alt="Slice UPI QR code for 7558016420@slc" style="display:block;width:240px;height:auto;max-width:100%;margin:14px auto">
       <a id="upiLink" class="btn" style="display:block;text-align:center;text-decoration:none">Pay with UPI app</a>
 
       <h4>After you pay</h4>
@@ -500,7 +500,7 @@ footer p{margin:0 0 12px}
 // ===== SETTINGS: edit these =====
 const API = 'https://script.google.com/macros/s/AKfycbxluhNaN4rfkPVHwv7uBvK2A5qoeCRA6CSpzoe5tQ6Da0hiPEN1hW0WT0uAo2-wnIuK/exec';
 const UPI_ID = '7558016420@slc';        // your real UPI ID        // your real UPI ID
-const PAYEE_NAME = "The King's Farmer";          // name shown in the UPI app
+const PAYEE_NAME = 'SHERIN JOSEPH';          // name shown in the UPI app
 // ================================
 let awaitingPayment = false;
 window.addEventListener('beforeunload', e => {
@@ -1084,12 +1084,9 @@ function showPayment(r) {
   currentOrderId = r.orderId;
   $('payBox').classList.remove('hidden');
   $('orderInfo').textContent = `Pay ₹${r.total} (items ₹${r.itemsTotal}${r.discount ? ' - discount ₹' + r.discount : ''} + delivery ₹${r.deliveryFee}) for order ${r.orderId}`;
- const upi = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(PAYEE_NAME)}&am=${Number(r.total).toFixed(2)}&cu=INR&tn=${encodeURIComponent('Order ' + r.orderId)}`;
+  // No amount in the link: personal UPI IDs often reject pre-filled amounts
+  const upi = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(PAYEE_NAME)}&cu=INR`;
   $('upiLink').href = upi;
-   const qr = $('qr');
-  qr.src = 'images/slice-qr.jpeg';
-  qr.alt = 'Slice UPI QR code for ' + UPI_ID;
-  qr.style.cssText = 'display:block;width:240px;height:auto;max-width:100%;margin:14px auto';
 }
 // ===== Delivery charge settings =====
 const WAREHOUSE = {

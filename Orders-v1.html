@@ -239,6 +239,7 @@ footer p{margin:0 0 12px}
 .intro-offer small{display:block;font-size:12.5px;margin-top:2px;opacity:.9}
 .intro-sec{display:block;width:100%;margin-top:6px;padding:12px;border:0;background:none;color:var(--green2);font-weight:600;font-size:14.5px;cursor:pointer}
 </style>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 </head>
 <body>
 <header>
@@ -254,6 +255,8 @@ footer p{margin:0 0 12px}
     <button data-page="recipes" onclick="showPage('recipes')">Recipes</button>
     <button data-page="about" onclick="showPage('about')">About us</button>
     <button data-page="support" onclick="showPage('support')">Help</button>
+    <button data-page="track" onclick="showPage('track')">Track</button>
+
   </nav>
 </header>
 
@@ -423,18 +426,12 @@ footer p{margin:0 0 12px}
 	<div id="summary"></div>
     <div class="row big"><span>Total</span><span id="confTotal"></span></div>
 
-    <div id="payBox" class="hidden" style="margin-top:16px;text-align:left">
-      <h3 id="orderInfo"></h3>
-      <p class="muted">Scan the QR or tap the button, then <b>enter the exact amount shown above</b>.</p>
-      <img id="qr" src="images/slice-qr.jpeg" alt="Slice UPI QR code for 7558016420@slc" style="display:block;width:240px;height:auto;max-width:100%;margin:14px auto">
-      <a id="upiLink" class="btn" style="display:block;text-align:center;text-decoration:none">Pay with UPI app</a>
-
-      <h4>After you pay</h4>
-      <label>Enter the 12-digit UTR / transaction ID</label>
-      <input id="utr" inputmode="numeric">
-      <button class="btn" onclick="submitUtr()">I've paid</button>
-      <p id="utrMsg" class="err"></p>
-    </div>
+<div id="payBox" class="hidden" style="margin-top:16px;text-align:left">
+  <h3 id="orderInfo"></h3>
+  <p class="muted">Tap the button to pay securely by UPI, card or netbanking. The exact amount is filled in for you.</p>
+  <button id="payBtn" class="btn" onclick="payOnline()">Pay now</button>
+  <p id="utrMsg" class="err"></p>
+</div>
 
     <button class="btn" style="margin-top:16px" onclick="if (!awaitingPayment || confirm('Your order is not placed yet. Start over?')) location.reload()">Place another order</button>
   </section>
@@ -1082,10 +1079,58 @@ function showPayment(r) {
   currentOrderId = r.orderId;
   $('payBox').classList.remove('hidden');
   $('orderInfo').textContent = `Pay ₹${r.total} (items ₹${r.itemsTotal}${r.discount ? ' - discount ₹' + r.discount : ''} + delivery ₹${r.deliveryFee}) for order ${r.orderId}`;
-  // No amount in the link: personal UPI IDs often reject pre-filled amounts
-  const upi = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(PAYEE_NAME)}&cu=INR`;
-  $('upiLink').href = upi;
 }
+async function payOnline() {
+  const btn = $('payBtn'), msg = $('utrMsg');
+  msg.textContent = '';
+  btn.disabled = true;
+
+  let s;
+  try { s = await post({ action: 'rzpCreate', orderId: currentOrderId }); }
+  catch (e) { msg.textContent = 'Network problem. Please try again.'; btn.disabled = false; return; }
+  if (s.status !== 'success') { msg.textContent = s.message; btn.disabled = false; return; }
+
+  const rzp = new Razorpay({
+    key: s.keyId,
+    amount: s.amount,
+    currency: 'INR',
+    name: "The King's Farmer",
+    description: 'Order ' + currentOrderId,
+    order_id: s.rzpOrderId,
+    handler: async function (resp) {
+      msg.textContent = 'Confirming your payment…';
+      let v;
+      try {
+        v = await post({
+          action: 'rzpVerify',
+          orderId: currentOrderId,
+          razorpay_order_id: resp.razorpay_order_id,
+          razorpay_payment_id: resp.razorpay_payment_id,
+          razorpay_signature: resp.razorpay_signature
+        });
+      } catch (e) {
+        msg.textContent = 'Payment received, but we could not confirm it. Please note order ' + currentOrderId + ' and contact us.';
+        return;
+      }
+      if (v.status === 'success') {
+        document.querySelector('#confirm .tick').textContent = '✅';
+        document.querySelector('#confirm .ok').textContent = 'Payment received. Your order is placed!';
+        $('payBox').innerHTML = `<h3>Order ${esc(currentOrderId)} confirmed</h3><p>Save this order number. You can view your receipt any time under "Track your order".</p>`;
+        awaitingPayment = false;
+      } else {
+        msg.textContent = v.message;
+      }
+    },
+    modal: { ondismiss: () => { btn.disabled = false; } },
+    theme: { color: '#1f5132' }
+  });
+  rzp.on('payment.failed', r => {
+    msg.textContent = (r.error && r.error.description) || 'Payment failed. Please try again.';
+    btn.disabled = false;
+  });
+  rzp.open();
+}
+
 // ===== Delivery charge settings =====
 const WAREHOUSE = {
   lat: 13.034564,
@@ -1325,28 +1370,6 @@ function saveDetails() {
   }));
 }
 
-async function submitUtr() {
-  const btn = document.querySelector('#payBox .btn:not(#upiLink)');
-  $('utrMsg').textContent = '';
-  const utr = $('utr').value.trim();
-  if (!/^\d{12}$/.test(utr)) return $('utrMsg').textContent = 'UTR must be 12 digits.';
-  if (btn) btn.disabled = true;
-  try {
-    const r = await post({ action: 'payment', orderId: currentOrderId, utr });
-    if (r.status === 'success') {
-      document.querySelector('#confirm .tick').textContent = '✅';
-      document.querySelector('#confirm .ok').textContent = 'Thank you, your order is placed!';
-      $('payBox').innerHTML = `<h3>Order ${currentOrderId} placed</h3><p>We will confirm it once we verify your payment in our bank.</p>`;
-    awaitingPayment = false;
-} else {
-  if (btn) btn.disabled = false;
-  $('utrMsg').textContent = r.message;
-}
-  } catch (e) {
-    if (btn) btn.disabled = false;
-    $('utrMsg').textContent = 'Could not send. Check your internet and try again.';
-  }
-}
 
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 

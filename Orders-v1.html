@@ -1080,8 +1080,8 @@ function showPayment(r) {
   $('payBox').classList.remove('hidden');
   $('orderInfo').textContent = `Pay ₹${r.total} (items ₹${r.itemsTotal}${r.discount ? ' - discount ₹' + r.discount : ''} + delivery ₹${r.deliveryFee}) for order ${r.orderId}`;
 }
-async function payOnline() {
-  let paying = false;
+let paying = false;   // declared once, outside the function
+
 async function payOnline() {
   if (paying) return;
   paying = true;
@@ -1091,8 +1091,14 @@ async function payOnline() {
 
   let s;
   try { s = await post({ action: 'rzpCreate', orderId: currentOrderId }); }
-  catch (e) { msg.textContent = 'Network problem. Please try again.'; btn.disabled = false; return; paying = false; }
-  if (s.status !== 'success') { msg.textContent = s.message; btn.disabled = false; return; paying = false; }
+  catch (e) {
+    msg.textContent = 'Network problem. Please try again.';
+    btn.disabled = false; paying = false; return;
+  }
+  if (s.status !== 'success') {
+    msg.textContent = s.message;
+    btn.disabled = false; paying = false; return;
+  }
 
   const rzp = new Razorpay({
     key: s.keyId,
@@ -1123,14 +1129,15 @@ async function payOnline() {
         awaitingPayment = false;
       } else {
         msg.textContent = v.message;
+        btn.disabled = false; paying = false;
       }
     },
-    modal: { ondismiss: () => { btn.disabled = false; } },
+    modal: { ondismiss: () => { btn.disabled = false; paying = false; } },
     theme: { color: '#1f5132' }
   });
   rzp.on('payment.failed', r => {
     msg.textContent = (r.error && r.error.description) || 'Payment failed. Please try again.';
-    btn.disabled = false;
+    btn.disabled = false; paying = false;
   });
   rzp.open();
 }

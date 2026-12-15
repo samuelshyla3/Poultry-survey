@@ -1081,14 +1081,18 @@ function showPayment(r) {
   $('orderInfo').textContent = `Pay ₹${r.total} (items ₹${r.itemsTotal}${r.discount ? ' - discount ₹' + r.discount : ''} + delivery ₹${r.deliveryFee}) for order ${r.orderId}`;
 }
 async function payOnline() {
+  let paying = false;
+async function payOnline() {
+  if (paying) return;
+  paying = true;
   const btn = $('payBtn'), msg = $('utrMsg');
   msg.textContent = '';
   btn.disabled = true;
 
   let s;
   try { s = await post({ action: 'rzpCreate', orderId: currentOrderId }); }
-  catch (e) { msg.textContent = 'Network problem. Please try again.'; btn.disabled = false; return; }
-  if (s.status !== 'success') { msg.textContent = s.message; btn.disabled = false; return; }
+  catch (e) { msg.textContent = 'Network problem. Please try again.'; btn.disabled = false; return; paying = false; }
+  if (s.status !== 'success') { msg.textContent = s.message; btn.disabled = false; return; paying = false; }
 
   const rzp = new Razorpay({
     key: s.keyId,
